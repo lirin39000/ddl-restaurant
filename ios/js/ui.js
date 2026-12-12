@@ -315,8 +315,10 @@ function readPicker(prefix) {
   const tv = document.getElementById(`${prefix}-time`).value || '18:00';
   const [y, m, day] = dv.split('-').map(Number);
   const [hh, mm] = on ? tv.split(':').map(Number) : [23, 59];
-  const dt = new Date(y, m - 1, day, hh, mm, 0, 0);
-  return {dueAt: dt.toISOString(), allDay: !on, date: legacyDate(dt, !on)};
+  const dt = new Date(y, m - 1, day, hh, mm, 0, 0);   // 本地的那一刻，只用来生成旧格式字符串
+  // 存进 due_at 的是墙上时钟，不做时区换算 —— 见 dueOf 的说明
+  const wall = new Date(Date.UTC(y, m - 1, day, hh, mm, 0, 0));
+  return {dueAt: wall.toISOString(), allDay: !on, date: legacyDate(dt, !on)};
 }
 
 // ── 子任务模式 ────────────────────────────────────────────────────────────

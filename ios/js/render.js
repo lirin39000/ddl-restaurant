@@ -46,9 +46,22 @@ function dueLabel(t) {
   return {text: `${md}${hm}`, over: false};
 }
 
-// 一条任务的截止时刻：优先用 due_at，没有就退回解析老字符串
+// 一条任务的截止时刻：优先用 due_at，没有就退回解析老字符串。
+//
+// due_at 里装的是「墙上时钟」——「12 月 20 号 23:59」这几个数字本身，
+// 统一记在 UTC 那一格里，它不代表某个真实瞬间。
+// 原来是按本地时间换算成 UTC 存的，于是换一台时区不同的设备
+// （手机还在北京时间、电脑在首尔）读出来整体差一小时，
+// 本该藏起来的 23:59 变成 00:59 露了出来。
+// 现在读的时候取 UTC 的那几个数字在本地重建，去哪儿都是同一个日子。
 function dueOf(t) {
-  if (t.dueAt) return new Date(t.dueAt);
+  if (t.dueAt) {
+    const u = new Date(t.dueAt);
+    if (!isNaN(u)) {
+      return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(),
+                      u.getUTCHours(), u.getUTCMinutes(), 0, 0);
+    }
+  }
   return parseDate(t.date);
 }
 
