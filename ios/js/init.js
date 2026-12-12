@@ -15,13 +15,43 @@ if (!warmStart) showLoading(true);   // 真没东西可看才转圈
 // ── Service Worker ───────────────────────────────────────────────────────
 // 注册放在最后，不抢首屏的资源。updateViaCache:'none' 保证 sw.js 本身
 // 永远走网络取，否则改了策略也推不下去。
+//
+// 新版装好会立刻接管（sw.js 里 skipWaiting + clients.claim），可页面上
+// 跑着的仍然是旧的那份 JS —— 旧代码配新数据是会出事的（改日期存法那次，
+// 没更新的设备上所有日期都变成了 8:59）。所以一换控制权就重新加载一次，
+// 保证代码和数据永远是同一代。
+let swReg = null;
+
 if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;   // 第一次安装不用刷
+    reloading = true;
+    takeNewVersion();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'})
-      .then(reg => reg.update())
+      .then(reg => { swReg = reg; return reg.update(); })
       .catch(e => console.warn('SW 注册失败', e));
   });
 }
+
+function takeNewVersion() {
+  // 正在填东西就等一等，别把写一半的内容刷没了
+  const busy = ['add-sheet', 'edit-sheet', 'more-sheet']
+    .some(id => document.getElementById(id)?.classList.contains('show'));
+  if (busy) { setTimeout(takeNewVersion, 1500); return; }
+  location.reload();
+}
+
+// 加到主屏的 app 常常在后台挂好几天，不会再执行一次上面的注册，
+// 也就永远发现不了新版。回到前台时主动问一次。
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {});
+});
 
 // 手机上应用常常挂在后台好几天，回到前台时日期已经变了 ——
 // 重算一遍归属，否则「还剩 1 天」会一直停在昨天的结论上。
